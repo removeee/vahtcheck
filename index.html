@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Вахтчек: личный кабинет для наблюдения за самочувствием на вахте">
+<meta name="theme-color" content="#12233f">
+<title>Вахтчек — личный кабинет</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<style>
+/* =========================================================
+   1. ПЕРЕМЕННЫЕ (цвета и размеры в одном месте)
+   ========================================================= */
+:root {
+  --navy: #12233f;
+  --blue: #2358e0;
+  --blue-soft: #e6eefe;
+  --bg: #edf2f8;
+  --card: #ffffff;
+  --text: #172440;
+  --muted: #5d6b86;
+  --line: #dce4ef;
+  --good: #16865a;
+  --warn: #b86e00;
+  --bad: #c93c3c;
+  --good-soft: #e0f4ea;
+  --warn-soft: #fff1d6;
+  --bad-soft: #fde6e6;
+  --radius: 18px;
+}
+[data-theme="dark"] {
+  --navy: #0a1426;
+  --blue: #6d94ff;
+  --blue-soft: #1d2d52;
+  --bg: #0f1a2e;
+  --card: #172540;
+  --text: #e8eefb;
+  --muted: #9eadc9;
+  --line: #2a3a5c;
+  --good: #4fd19b;
+  --warn: #f6b64a;
+  --bad: #ff8585;
+  --good-soft: #143a31;
+  --warn-soft: #3d3018;
+  --bad-soft: #44222b;
+}
+
+/* =========================================================
+   2. БАЗОВЫЕ СТИЛИ
+   ========================================================= */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+[hidden] { display: none !important; }
+h1 { font-size: clamp(1.35rem, 2.5vw, 1.8rem); line-height: 1.2; }
+h2 { font-size: 1.1rem; margin-bottom: 4px; }
+.muted { color: var(--muted); font-size: .9rem; }
+
+/* =========================================================
+   3. КАРКАС: боковое меню + содержимое
+   ========================================================= */
+.layout { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+.sidebar {
+  background: var(--navy);
+  color: #fff;
+  padding: 24px 14px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+}
+.logo { font-size: 1.3rem; font-weight: 800; padding: 0 12px 20px; }
+.nav-group { color: #8ea3c7; font-size: .8rem; margin: 16px 12px 4px; }
+.sidebar a {
+  display: flex;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: #c9d6ee;
+}
+.sidebar a:hover { background: rgba(255,255,255,.08); }
+.sidebar a[aria-current="page"] { background: #2358e0; color: #fff; font-weight: 600; }
+.main { padding: 24px clamp(14px, 3vw, 36px) 40px; min-width: 0; max-width: 1200px; width: 100%; }
+
+/* Верхняя панель */
+.topbar { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-bottom: 20px; }
+.search { position: relative; margin-right: auto; flex: 1; max-width: 340px; }
+.search input, .field input, .field select, .chat-form input {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.dropdown {
+  position: absolute;
+  z-index: 20;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(10,20,40,.22);
+  padding: 6px;
+}
+.search .dropdown { top: calc(100% + 6px); left: 0; right: 0; }
+.search .dropdown a { display: block; padding: 9px 10px; border-radius: 8px; text-decoration: none; }
+.search .dropdown a:hover { background: var(--blue-soft); }
+.icon-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+.notif-wrap { position: relative; }
+.notif-wrap .dropdown { right: 0; top: 50px; width: min(320px, 80vw); }
+.notif-wrap li { list-style: none; padding: 10px; font-size: .9rem; border-bottom: 1px solid var(--line); }
+.notif-wrap li:last-child { border: 0; }
+
+/* =========================================================
+   4. КАРТОЧКИ, КНОПКИ, СЕТКИ
+   ========================================================= */
+.card { background: var(--card); border-radius: var(--radius); padding: 22px; }
+.stack { display: grid; gap: 18px; }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.tile b { display: block; font-size: 1.9rem; line-height: 1.2; }
+.btn {
+  display: inline-block;
+  border: 0;
+  border-radius: 12px;
+  padding: 11px 18px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+[data-theme="dark"] .btn:not(.secondary) { color: #0a1426; }
+.btn:hover { filter: brightness(1.1); }
+.btn.secondary { background: var(--blue-soft); color: var(--blue); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* Метки состояния: норма / внимание / тревога */
+.chip { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: .85rem; font-weight: 600; }
+.chip.good { background: var(--good-soft); color: var(--good); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.bad  { background: var(--bad-soft);  color: var(--bad); }
+.chip.none { background: var(--blue-soft); color: var(--blue); }
+
+/* =========================================================
+   5. ГЛАВНАЯ: лента вахты (главный элемент дизайна)
+   ========================================================= */
+.hero { background: var(--navy); color: #fff; border-radius: 24px; padding: clamp(20px, 3vw, 32px); }
+.hero-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+.hero p { color: #b9c9e8; }
+.score { font-size: 4rem; font-weight: 800; line-height: 1; }
+.score small { font-size: 1.1rem; color: #b9c9e8; font-weight: 400; }
+.rotation { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; margin: 24px 0 18px; list-style: none; }
+.rotation li { font-size: .75rem; text-align: center; color: #b9c9e8; }
+.rotation span { display: block; height: 38px; border-radius: 8px; background: rgba(255,255,255,.1); margin-bottom: 6px; }
+.rotation .good span { background: #2fbf83; }
+.rotation .warn span { background: #f2a93b; }
+.rotation .bad span  { background: #ee6565; }
+.rotation .now span  { outline: 3px solid #fff; outline-offset: 2px; }
+.rotation .now { color: #fff; font-weight: 700; }
+
+/* График */
+#chart { display: block; width: 100%; }
+#chart text { fill: var(--muted); font-size: 11px; }
+.readout { min-height: 1.5em; font-weight: 600; }
+
+/* =========================================================
+   6. ТЕСТ
+   ========================================================= */
+.test-card { max-width: 620px; }
+progress { width: 100%; height: 8px; accent-color: var(--blue); margin: 8px 0 18px; }
+.option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin: 10px 0;
+  cursor: pointer;
+}
+.option:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
+.option input { width: 18px; height: 18px; accent-color: var(--blue); }
+
+/* =========================================================
+   7. СПИСКИ, ЧАТ, ТАБЛИЦЫ, ОКНА
+   ========================================================= */
+.item { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border: 0; }
+.item .info { flex: 1 1 140px; min-width: 0; }
+.item .emoji { font-size: 1.6rem; }
+
+.chat { display: flex; flex-direction: column; height: min(68vh, 620px); }
+.messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px 2px; }
+.msg { max-width: 82%; padding: 10px 14px; border-radius: 16px; white-space: pre-line; overflow-wrap: anywhere; }
+.msg.bot { background: var(--blue-soft); align-self: flex-start; border-bottom-left-radius: 4px; }
+.msg.me { background: #2358e0; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.chat-form { display: flex; gap: 8px; margin-top: 8px; }
+.help { background: var(--warn-soft); border-radius: 12px; padding: 10px 14px; font-size: .9rem; }
+
+.bar { height: 10px; border-radius: 10px; background: var(--line); overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; background: var(--blue); }
+
+.field { display: grid; gap: 6px; margin: 14px 0; }
+.check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+.check input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--blue); }
+
+dialog {
+  margin: auto;
+  width: min(440px, 92vw);
+  border: 0;
+  border-radius: 22px;
+  padding: 24px;
+  background: var(--card);
+  color: var(--text);
+}
+dialog::backdrop { background: rgba(6,12,26,.65); }
+.breath {
+  width: 190px;
+  height: 190px;
+  margin: 20px auto;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-weight: 700;
+  background: var(--blue-soft);
+  border: 3px solid var(--blue);
+  transform: scale(.7);
+  transition: transform linear;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 90px;
+  translate: -50% 0;
+  background: var(--navy);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.3);
+  z-index: 50;
+  width: max-content;
+  max-width: 90vw;
+}
+.bottom-nav { display: none; }
+
+/* =========================================================
+   8. АДАПТАЦИЯ: планшет и телефон
+   ========================================================= */
+@media (max-width: 960px) {
+  .cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: none; }
+  .main { padding-bottom: 100px; }
+  .card { padding: 18px; }
+  .rotation { gap: 3px; }
+  .rotation span { height: 28px; }
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
+    z-index: 30;
+  }
+  .bottom-nav a { text-align: center; text-decoration: none; font-size: .66rem; color: var(--muted); padding: 4px 0; border-radius: 10px; }
+  .bottom-nav a span { display: block; font-size: 1.25rem; }
+  .bottom-nav a[aria-current="page"] { color: var(--blue); background: var(--blue-soft); font-weight: 700; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- ===== Боковое меню (компьютер) ===== -->
+  <nav class="sidebar" aria-label="Главное меню">
+    <div class="logo">🛡️ Вахтчек</div>
+    <div class="nav-group">Сотрудник</div>
+    <a href="#home"><span>🏠</span> Главная</a>
+    <a href="#test"><span>📝</span> Экспресс-тест</a>
+    <a href="#practice"><span>🧘</span> Личный кабинет</a>
+    <a href="#chat"><span>💬</span> Помощник</a>
+    <div class="nav-group">Руководство</div>
+    <a href="#team"><span>👥</span> Бригады</a>
+    <div class="nav-group">Приложение</div>
+    <a href="#settings"><span>⚙️</span> Настройки</a>
+  </nav>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="search">
+        <input id="search" type="search" placeholder="Поиск" aria-label="Поиск">
+        <div class="dropdown" id="searchResults" hidden></div>
+      </div>
+      <button class="icon-btn" data-action="theme" aria-label="Сменить тему">🌓</button>
+      <div class="notif-wrap">
+        <button class="icon-btn" data-action="notifications" aria-label="Уведомления">🔔<span class="dot" id="notifDot"></span></button>
+        <ul class="dropdown" id="notifList" hidden></ul>
+      </div>
+    </header>
+
+    <!-- ===== ГЛАВНАЯ ===== -->
+    <section class="view stack" id="home">
+      <div class="hero">
+        <div class="hero-head">
+          <div>
+            <h1 id="greeting">Здравствуйте</h1>
+            <p id="shiftInfo"></p>
+            <p style="margin-top:12px"><span class="chip" id="statusChip"></span></p>
+          </div>
+          <div>
+            <div class="score"><span id="currentScore">—</span><small> из 10</small></div>
+            <p>индекс благополучия</p>
+          </div>
+        </div>
+        <ol class="rotation" id="rotation" aria-label="Недели вахты"></ol>
+        <a class="btn" href="#test" id="heroButton">Пройти тест</a>
+      </div>
+
+      <div class="card">
+        <h2>Как меняется самочувствие</h2>
+        <p class="muted">Сплошная линия — эта вахта, пунктир — прошлая. Нажмите на график, чтобы увидеть значения.</p>
+        <svg id="chart" role="img" aria-label="График индекса благополучия по неделям"></svg>
+        <p class="readout" id="readout"></p>
+      </div>
+
+      <div class="tiles" id="stats"></div>
+    </section>
+
+    <!-- ===== ТЕСТ ===== -->
+    <section class="view stack" id="test" hidden>
+      <div><h1>Экспресс-тест перед сменой</h1><p class="muted">5 вопросов, около минуты. Это самопроверка, а не медицинский диагноз.</p></div>
+      <div class="card test-card" id="testBox"></div>
+    </section>
+
+    <!-- ===== ЛИЧНЫЙ КАБИНЕТ ===== -->
+    <section class="view stack" id="practice" hidden>
+      <div><h1>Личный кабинет</h1><p class="muted">Практики для восстановления и ваша история.</p></div>
+      <div class="cols">
+        <div class="card"><h2>Практики</h2><div id="practiceList"></div></div>
+        <div class="card">
+          <h2>История тестов</h2>
+          <div id="history"></div>
+          <button class="btn secondary" data-action="export" style="margin-top:14px">Скачать историю (CSV)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ЧАТ ===== -->
+    <section class="view stack" id="chat" hidden>
+      <div><h1>Помощник</h1><p class="muted">Это демо-бот с готовыми ответами, а не живой психолог. Переписка хранится только в этом браузере.</p></div>
+      <div class="help">Если есть угроза жизни или очень тяжело прямо сейчас, звоните <a href="tel:112"><b>112</b></a> или на горячую линию психологов МЧС России <a href="tel:+74959895050"><b>8 (495) 989-50-50</b></a>.</div>
+      <div class="card chat">
+        <div class="messages" id="messages" aria-live="polite"></div>
+        <div class="row" id="quickReplies">
+          <button class="btn secondary" data-action="quick">Плохо сплю</button>
+          <button class="btn secondary" data-action="quick">Сильно устал</button>
+          <button class="btn secondary" data-action="quick">Тревожно</button>
+        </div>
+        <form class="chat-form" id="chatForm">
+          <input id="chatInput" placeholder="Напишите сообщение" maxlength="500" autocomplete="off" aria-label="Сообщение">
+          <button class="btn" aria-label="Отправить">➤</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===== БРИГАДЫ ===== -->
+    <section class="view stack" id="team" hidden>
+      <div><h1>Состояние бригад</h1><p class="muted">Только общие цифры на демо-данных. Группы меньше 5 человек скрыты, чтобы никого нельзя было узнать.</p></div>
+      <div class="tiles" id="teamStats"></div>
+      <div class="card"><h2>Бригады</h2><div id="teamList"></div></div>
+      <div class="card">
+        <h2>Запланированные мероприятия</h2>
+        <div id="events"></div>
+      </div>
+    </section>
+
+    <!-- ===== НАСТРОЙКИ ===== -->
+    <section class="view stack" id="settings" hidden>
+      <h1>Настройки</h1>
+      <form class="card test-card" id="settingsForm">
+        <label class="field">Ваше имя <input id="setName" maxlength="30" required></label>
+        <label class="field">Начало смены <input id="setShift" type="time" required></label>
+        <label class="field">Неделя вахты
+          <select id="setWeek"></select>
+        </label>
+        <label class="check"><input id="setReminder" type="checkbox"> Напоминать о тесте внутри приложения</label>
+        <div class="row">
+          <button class="btn">Сохранить</button>
+          <button class="btn secondary" type="button" data-action="askReset">Удалить мои данные</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<!-- ===== Нижнее меню (телефон) ===== -->
+<nav class="bottom-nav" aria-label="Мобильное меню">
+  <a href="#home"><span>🏠</span>Главная</a>
+  <a href="#test"><span>📝</span>Тест</a>
+  <a href="#practice"><span>🧘</span>Кабинет</a>
+  <a href="#chat"><span>💬</span>Чат</a>
+  <a href="#team"><span>👥</span>Бригады</a>
+  <a href="#settings"><span>⚙️</span>Настройки</a>
+</nav>
+
+<!-- Одно всплывающее окно для всех практик и подтверждений -->
+<dialog id="modal">
+  <h2 id="modalTitle"></h2>
+  <div id="modalBody"></div>
+  <button class="btn secondary" data-action="close" style="margin-top:16px">Закрыть</button>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+
+/* =========================================================
+   1. ДАННЫЕ, которые не меняются
+   ========================================================= */
+const TOTAL_WEEKS = 9;
+const PREVIOUS_ROTATION = [7.5, 7.1, 6.3, 5.7, 5.1, 5.6, 6.2, 6.5, 6.7]; // прошлая вахта (демо)
+const DEMO_CURRENT = [7.4, 6.8, 6.1, 5.7, 5.5, 5.9, 6.4, 6.6];           // эта вахта (демо)
+
+// В каждом вопросе: первый ответ = 3 балла, последний = 0 баллов
+const QUESTIONS = [
+  { text: 'Как вы спали прошлой ночью?', options: ['Полноценно, 7 часов и больше', 'Прерывисто, просыпался', 'Меньше 5 часов', 'Почти не спал'] },
+  { text: 'Сколько у вас сейчас сил?', options: ['Много', 'Достаточно', 'Мало', 'Совсем нет'] },
+  { text: 'Насколько вы напряжены?', options: ['Спокоен', 'Немного напряжён', 'Сильно напряжён', 'Не могу расслабиться'] },
+  { text: 'Легко ли сосредоточиться?', options: ['Легко', 'Иногда отвлекаюсь', 'Трудно', 'Не получается'] },
+  { text: 'Какое у вас настроение?', options: ['Хорошее', 'Ровное', 'Подавленное', 'Очень тяжёлое, нужна поддержка'] }
+];
+
+const PRACTICES = [
+  { id: 'breath', icon: '🌬️', title: 'Дыхание 4-7-8', note: '4 цикла, около полутора минут' },
+  { id: 'sleep', icon: '🌙', title: 'Сон в общежитии', note: 'чек-лист перед сном',
+    steps: ['Убрать телефон за 30 минут до сна', 'Проветрить комнату', 'Надеть маску для сна или беруши', 'Лечь в обычное для себя время'] },
+  { id: 'family', icon: '📞', title: 'Спокойный разговор с семьёй', note: 'чек-лист на 3 минуты',
+    steps: ['Выбрать время, когда никто не торопит', 'Сначала спросить, как дела дома', 'Честно сказать, что вы устали', 'Договориться о следующем звонке'] },
+  { id: 'warmup', icon: '🤸', title: 'Разминка перед сменой', note: 'чек-лист на 5 минут',
+    steps: ['10 кругов плечами назад', '5 наклонов в каждую сторону', '10 приседаний в спокойном темпе', 'Растянуть кисти и шею без рывков'] }
+];
+
+const TEAMS = [ // демо-данные
+  { name: 'Б-1', people: 12, score: 7.6, coverage: 92 },
+  { name: 'Б-2', people: 14, score: 5.6, coverage: 79 },
+  { name: 'Б-3', people: 11, score: 7.2, coverage: 88 },
+  { name: 'Б-4', people: 3,  score: 6.0, coverage: 100 }
+];
+const MIN_GROUP = 5;
+
+/* =========================================================
+   2. СОСТОЯНИЕ (то, что меняется и сохраняется)
+   ========================================================= */
+const STORAGE_KEY = 'vahtcheck-v1';
+const defaultState = {
+  name: 'Алексей', shiftTime: '19:00', week: 4, theme: 'light', reminder: true,
+  tests: [],     // { date, score }
+  messages: [],  // { from: 'me' | 'bot', text }
+  events: [],    // { team, date }
+  checks: {}     // отмеченные пункты чек-листов
+};
+let state = loadState();
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return { ...structuredClone(defaultState), ...saved };
+  } catch {
+    return structuredClone(defaultState);
+  }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch { toast('Браузер не разрешил сохранить данные'); }
+}
+
+/* =========================================================
+   3. МАЛЕНЬКИЕ ПОМОЩНИКИ
+   ========================================================= */
+const $ = selector => document.querySelector(selector);
+
+// Создаёт элемент. Текст вставляется через textContent, это безопасно
+function el(tag, className = '', text = '') {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+function todayKey() {
+  return new Date().toLocaleDateString('sv-SE'); // формат 2026-01-31
+}
+function formatDate(key) {
+  return new Date(key + 'T00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+}
+function zone(score) {
+  if (score >= 7) return { cls: 'good', label: 'Норма' };
+  if (score >= 5) return { cls: 'warn', label: 'Внимание' };
+  return { cls: 'bad', label: 'Тревога' };
+}
+function todayTest() {
+  return state.tests.find(t => t.date === todayKey());
+}
+// Значения этой вахты: демо-недели + ваш последний результат в текущей неделе
+function currentRotation() {
+  const values = DEMO_CURRENT.concat(6.0).slice(0, state.week);
+  const last = state.tests.at(-1);
+  if (last) values[state.week - 1] = last.score;
+  return values;
+}
+
+let toastTimer;
+function toast(text) {
+  const box = $('#toast');
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.hidden = true, 2500);
+}
+
+/* =========================================================
+   4. ГЛАВНАЯ
+   ========================================================= */
+function renderHome() {
+  const hour = new Date().getHours();
+  const hello = hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
+  $('#greeting').textContent = `${hello}, ${state.name}`;
+
+  // Сколько минут осталось до начала смены
+  const [h, m] = state.shiftTime.split(':').map(Number);
+  const now = new Date();
+  const minutes = (h * 60 + m - now.getHours() * 60 - now.getMinutes() + 1440) % 1440;
+  $('#shiftInfo').textContent =
+    `До смены ${Math.floor(minutes / 60)} ч ${minutes % 60} мин. Неделя ${state.week} из ${TOTAL_WEEKS}.`;
+
+  const values = currentRotation();
+  const current = values.at(-1);
+  $('#currentScore').textContent = current.toFixed(1);
+
+  const test = todayTest();
+  const chip = $('#statusChip');
+  if (!test) {
+    chip.className = 'chip none';
+    chip.textContent = 'Сегодня тест ещё не пройден';
+  } else {
+    const z = zone(test.score);
+    chip.className = 'chip ' + z.cls;
+    chip.textContent = { good: 'Всё в порядке', warn: 'Берегите силы', bad: 'Обсудите состояние со старшим или врачом' }[z.cls];
+  }
+  $('#heroButton').textContent = test ? 'Пройти тест ещё раз' : 'Пройти тест';
+
+  const strip = $('#rotation');
+  strip.replaceChildren();
+  for (let i = 0; i < TOTAL_WEEKS; i++) {
+    const item = el('li', i < values.length ? zone(values[i]).cls : '');
+    if (i === state.week - 1) item.classList.add('now');
+    item.title = i < values.length ? `Неделя ${i + 1}: ${values[i]}` : `Неделя ${i + 1}: впереди`;
+    item.append(el('span'), String(i + 1));
+    strip.append(item);
+  }
+
+  const average = values.reduce((sum, v) => sum + v, 0) / values.length;
+  renderTiles($('#stats'), [
+    ['Среднее за вахту', average.toFixed(1)],
+    ['Недель в норме', `${values.filter(v => v >= 7).length} из ${values.length}`],
+    ['Тестов пройдено', state.tests.length]
+  ]);
+}
+
+function renderTiles(container, list) {
+  container.replaceChildren(...list.map(([label, value]) => {
+    const tile = el('div', 'card tile');
+    tile.append(el('span', 'muted', label), el('b', '', String(value)));
+    return tile;
+  }));
+}
+
+/* График рисуется в SVG по реальной ширине экрана, поэтому читается и на телефоне */
+function renderChart() {
+  const svg = $('#chart');
+  const width = svg.clientWidth;
+  if (!width) return; // раздел скрыт — рисовать нечего
+
+  const height = 240, left = 26, right = 10, top = 10, bottom = 26;
+  const x = i => left + (width - left - right) * i / (TOTAL_WEEKS - 1);
+  const y = v => top + (height - top - bottom) * (1 - v / 10);
+  const points = list => list.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+  const values = currentRotation();
+
+  let content = '';
+  // Цветные зоны: [от, до, цвет]
+  for (const [from, to, color] of [[7, 10, '--good'], [5, 7, '--warn'], [0, 5, '--bad']]) {
+    content += `<rect x="${left}" y="${y(to)}" width="${width - left - right}" height="${y(from) - y(to)}" style="fill:var(${color});opacity:.1"/>`;
+  }
+  for (const v of [0, 5, 7, 10]) content += `<text x="4" y="${y(v) + 4}">${v}</text>`;
+  for (let i = 0; i < TOTAL_WEEKS; i++) content += `<text x="${x(i)}" y="${height - 6}" text-anchor="middle">${i + 1}</text>`;
+
+  content += `<polyline points="${points(PREVIOUS_ROTATION)}" fill="none" stroke-width="2" stroke-dasharray="5 5" style="stroke:var(--muted)"/>`;
+  content += `<polyline points="${points(values)}" fill="none" stroke-width="3.5" stroke-linejoin="round" style="stroke:var(--blue)"/>`;
+  values.forEach((v, i) => {
+    content += `<circle cx="${x(i)}" cy="${y(v)}" r="5" stroke-width="2.5" style="fill:var(--${zone(v).cls});stroke:var(--card)"/>`;
+  });
+
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('height', height);
+  svg.innerHTML = content; // здесь только наши числа, чужого текста нет
+
+  const showWeek = i => {
+    const now = i < values.length ? `${values[i]} (${zone(values[i]).label.toLowerCase()})` : 'ещё впереди';
+    $('#readout').textContent = `Неделя ${i + 1}: ${now}. Прошлая вахта: ${PREVIOUS_ROTATION[i]}.`;
+  };
+  svg.onpointermove = svg.onpointerdown = event => {
+    const mouseX = event.clientX - svg.getBoundingClientRect().left;
+    const i = Math.round((mouseX - left) / (width - left - right) * (TOTAL_WEEKS - 1));
+    showWeek(Math.max(0, Math.min(TOTAL_WEEKS - 1, i)));
+  };
+  showWeek(values.length - 1);
+}
+
+/* =========================================================
+   5. ТЕСТ
+   ========================================================= */
+let answers = [];
+
+function renderQuestion() {
+  const box = $('#testBox');
+  const index = answers.length;
+  const question = QUESTIONS[index];
+
+  const progress = el('progress');
+  progress.max = QUESTIONS.length;
+  progress.value = index;
+
+  const form = el('form');
+  const fieldset = el('fieldset');
+  fieldset.style.border = '0';
+  fieldset.append(el('legend', '', question.text));
+  question.options.forEach((text, i) => {
+    const label = el('label', 'option');
+    const radio = el('input');
+    radio.type = 'radio';
+    radio.name = 'answer';
+    radio.value = 3 - i;
+    radio.required = true;
+    label.append(radio, text);
+    fieldset.append(label);
+  });
+
+  const buttons = el('div', 'row');
+  if (index > 0) {
+    const back = el('button', 'btn secondary', 'Назад');
+    back.type = 'button';
+    back.onclick = () => { answers.pop(); renderQuestion(); };
+    buttons.append(back);
+  }
+  buttons.append(el('button', 'btn', index === QUESTIONS.length - 1 ? 'Показать результат' : 'Далее'));
+  form.append(fieldset, buttons);
+
+  form.onsubmit = event => {
+    event.preventDefault(); // не даём странице перезагрузиться
+    answers.push(Number(new FormData(form).get('answer')));
+    answers.length < QUESTIONS.length ? renderQuestion() : finishTest();
+  };
+
+  box.replaceChildren(el('p', 'muted', `Вопрос ${index + 1} из ${QUESTIONS.length}`), progress, form);
+}
+
+function finishTest() {
+  const sum = answers.reduce((total, points) => total + points, 0);
+  const score = Math.round(sum / (QUESTIONS.length * 3) * 100) / 10;
+  const needsSupport = answers.at(-1) === 0;
+
+  state.tests = state.tests.filter(t => t.date !== todayKey()); // один результат в день
+  state.tests.push({ date: todayKey(), score });
+  saveState();
+
+  const z = zone(score);
+  const advice = {
+    good: 'Хорошее состояние. Не забывайте про разминку и воду во время смены.',
+    warn: 'Есть признаки усталости. Сделайте дыхательную практику и постарайтесь отдохнуть.',
+    bad: 'Состояние тяжёлое. До начала смены сообщите старшему или медработнику.'
+  }[z.cls];
+
+  const links = el('div', 'row');
+  for (const [href, text, cls] of [['#home', 'На главную', 'btn'], ['#practice', 'Открыть практики', 'btn secondary'], ['#chat', 'Написать помощнику', 'btn secondary']]) {
+    const link = el('a', cls, text);
+    link.href = href;
+    links.append(link);
+  }
+
+  const parts = [el('h2', '', `Ваш индекс: ${score} из 10`), el('span', 'chip ' + z.cls, z.label), el('p', '', advice)];
+  if (needsSupport) {
+    parts.push(el('p', 'help', 'Вы отметили, что вам нужна поддержка. Не оставайтесь с этим в одиночку: позвоните 112 или психологам МЧС 8 (495) 989-50-50, расскажите человеку, которому доверяете.'));
+  }
+  const box = $('#testBox');
+  box.replaceChildren(...parts, links);
+  answers = [];
+}
+
+/* =========================================================
+   6. ЛИЧНЫЙ КАБИНЕТ И ПРАКТИКИ
+   ========================================================= */
+function renderPractice() {
+  $('#practiceList').replaceChildren(...PRACTICES.map(p => {
+    const row = el('div', 'item');
+    const info = el('div', 'info');
+    info.append(el('b', '', p.title), el('div', 'muted', p.note));
+    const button = el('button', 'btn secondary', 'Начать');
+    button.dataset.action = 'practice';
+    button.dataset.id = p.id;
+    row.append(el('span', 'emoji', p.icon), info, button);
+    return row;
+  }));
+
+  const history = $('#history');
+  if (!state.tests.length) {
+    history.replaceChildren(el('p', 'muted', 'Пока пусто. Пройдите первый тест, и результат появится здесь.'));
+    return;
+  }
+  history.replaceChildren(...state.tests.slice(-10).reverse().map(t => {
+    const row = el('div', 'item');
+    row.append(el('span', 'info', formatDate(t.date)), el('b', '', String(t.score)), el('span', 'chip ' + zone(t.score).cls, zone(t.score).label));
+    return row;
+  }));
+}
+
+function openModal(title, ...content) {
+  $('#modalTitle').textContent = title;
+  $('#modalBody').replaceChildren(...content);
+  $('#modal').showModal();
+}
+
+function openPractice(id) {
+  const practice = PRACTICES.find(p => p.id === id);
+  if (id === 'breath') return openBreathing(practice.title);
+
+  const done = state.checks[id] ?? [];
+  openModal(practice.title, ...practice.steps.map((step, i) => {
+    const label = el('label', 'check');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = done.includes(i);
+    box.onchange = () => {
+      const list = new Set(state.checks[id] ?? []);
+      box.checked ? list.add(i) : list.delete(i);
+      state.checks[id] = [...list];
+      saveState();
+      if (list.size === practice.steps.length) toast('Все пункты выполнены 👏');
+    };
+    label.append(box, step);
+    return label;
+  }));
+}
+
+let breathTimer;
+function openBreathing(title) {
+  const circle = el('div', 'breath', 'Приготовьтесь');
+  const hint = el('p', 'muted', 'Если закружится голова, остановитесь и дышите как обычно.');
+  openModal(title, circle, hint);
+
+  // [подсказка, секунды, размер круга]
+  const phases = [['Вдох', 4, 1], ['Задержка', 7, 1], ['Выдох', 8, .7]];
+  let step = 0;
+  const next = () => {
+    if (step === phases.length * 4) { circle.textContent = 'Готово'; return; }
+    const [name, seconds, size] = phases[step % phases.length];
+    circle.textContent = `${name}: ${seconds} сек`;
+    circle.style.transitionDuration = seconds + 's';
+    circle.style.transform = `scale(${size})`;
+    step++;
+    breathTimer = setTimeout(next, seconds * 1000);
+  };
+  breathTimer = setTimeout(next, 1000);
+}
+$('#modal').addEventListener('close', () => clearTimeout(breathTimer));
+
+function exportCsv() {
+  if (!state.tests.length) return toast('Сначала пройдите тест');
+  const rows = ['Дата;Индекс', ...state.tests.map(t => `${t.date};${String(t.score).replace('.', ',')}`)];
+  const file = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv' });
+  const link = el('a');
+  link.href = URL.createObjectURL(file);
+  link.download = 'vahtcheck.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+/* =========================================================
+   7. ЧАТ (демо-бот)
+   ========================================================= */
+const CRISIS = /суицид|самоуб|покончить|не хочу (больше )?жить|хочу умереть|повес(ить|ши)|порезать себя|навредить себе/i;
+const REPLIES = [
+  [/сон|спл|спать|засып/i, 'Со сном на вахте часто непросто. Попробуйте чек-лист «Сон в общежитии» в личном кабинете. Если проблема держится больше пары недель, покажитесь врачу.'],
+  [/уста|сил/i, 'Похоже, вы сильно вымотались. Есть ли возможность отдохнуть до смены? Если усталость мешает работать безопасно, обязательно скажите старшему.'],
+  [/трев|стресс|нерв/i, 'Давайте немного снизим напряжение: откройте «Дыхание 4-7-8». А что сейчас тревожит сильнее всего?'],
+  [/дом|семь|жен|муж|дет/i, 'Разлука с близкими — это тяжело. Может быть, запланируете спокойный звонок после смены?']
+];
+
+function botReply(text) {
+  if (CRISIS.test(text)) {
+    return 'Мне очень жаль, что вам так тяжело. Пожалуйста, не оставайтесь сейчас одни.\nПозвоните 112 или психологам МЧС: 8 (495) 989-50-50. Позовите того, кто рядом, и скажите, что вам нужна помощь.';
+  }
+  const found = REPLIES.find(([pattern]) => pattern.test(text));
+  return found ? found[1] : 'Я простой демо-бот и понимаю не всё. Расскажите про сон, усталость или тревогу. Для настоящего разговора обратитесь к психологу.';
+}
+
+function sendMessage(text) {
+  text = text.trim();
+  if (!text) return;
+  state.messages.push({ from: 'me', text }, { from: 'bot', text: botReply(text) });
+  state.messages = state.messages.slice(-50);
+  saveState();
+  renderChat();
+}
+
+function renderChat() {
+  const box = $('#messages');
+  const greeting = { from: 'bot', text: 'Здравствуйте! Как вы себя чувствуете сегодня?' };
+  box.replaceChildren(...[greeting, ...state.messages].map(m => el('div', 'msg ' + m.from, m.text)));
+  box.scrollTop = box.scrollHeight;
+}
+
+/* =========================================================
+   8. БРИГАДЫ
+   ========================================================= */
+function renderTeam() {
+  const visible = TEAMS.filter(t => t.people >= MIN_GROUP);
+  const people = visible.reduce((sum, t) => sum + t.people, 0);
+  // Взвешенное среднее: большая бригада влияет на итог сильнее маленькой
+  const weighted = key => visible.reduce((sum, t) => sum + t[key] * t.people, 0) / people;
+
+  renderTiles($('#teamStats'), [
+    ['Прошли тест', Math.round(weighted('coverage')) + '%'],
+    ['Средний индекс', weighted('score').toFixed(1)],
+    ['Человек в отчёте', people]
+  ]);
+
+  $('#teamList').replaceChildren(...TEAMS.map(t => {
+    const row = el('div', 'item');
+    const info = el('div', 'info');
+    info.append(el('b', '', `Бригада ${t.name}`));
+    row.append(info);
+
+    if (t.people < MIN_GROUP) {
+      info.append(el('div', 'muted', 'Данные скрыты: слишком маленькая группа'));
+      return row;
+    }
+    const bar = el('div', 'bar');
+    const fill = el('i');
+    fill.style.width = t.score * 10 + '%';
+    bar.append(fill);
+    info.append(el('div', 'muted', `${t.people} человек, индекс ${t.score}, тест прошли ${t.coverage}%`), bar);
+    row.append(el('span', 'chip ' + zone(t.score).cls, zone(t.score).label));
+    if (zone(t.score).cls !== 'good') {
+      const button = el('button', 'btn secondary', 'Разминка');
+      button.dataset.action = 'plan';
+      button.dataset.team = t.name;
+      row.append(button);
+    }
+    return row;
+  }));
+
+  const events = $('#events');
+  if (!state.events.length) {
+    events.replaceChildren(el('p', 'muted', 'Мероприятий нет. Нажмите «Разминка» у бригады, которой нужна поддержка.'));
+    return;
+  }
+  events.replaceChildren(...state.events.map((e, i) => {
+    const row = el('div', 'item');
+    const button = el('button', 'btn secondary', 'Отменить');
+    button.dataset.action = 'cancelEvent';
+    button.dataset.index = i;
+    row.append(el('span', 'info', `Разминка для ${e.team}: ${formatDate(e.date)}`), button);
+    return row;
+  }));
+}
+
+function openPlanner(team) {
+  const form = el('form');
+  const label = el('label', 'field', 'Дата');
+  const input = el('input');
+  input.type = 'date';
+  input.required = true;
+  input.min = input.value = todayKey();
+  label.append(input);
+  form.append(label, el('button', 'btn', 'Запланировать'));
+  form.onsubmit = event => {
+    event.preventDefault();
+    state.events.push({ team, date: input.value });
+    saveState();
+    $('#modal').close();
+    renderTeam();
+    renderNotifications();
+    toast('Разминка запланирована');
+  };
+  openModal(`Разминка для бригады ${team}`, form);
+}
+
+/* =========================================================
+   9. УВЕДОМЛЕНИЯ, ПОИСК, ТЕМА, НАСТРОЙКИ
+   ========================================================= */
+function renderNotifications() {
+  const notes = [];
+  if (state.reminder && !todayTest()) notes.push('📝 Пройдите экспресс-тест перед сменой');
+  state.events.forEach(e => notes.push(`🤸 Разминка для ${e.team}: ${formatDate(e.date)}`));
+  $('#notifDot').hidden = notes.length === 0;
+  if (!notes.length) notes.push('Новых уведомлений нет');
+  $('#notifList').replaceChildren(...notes.map(text => el('li', '', text)));
+}
+
+function runSearch(query) {
+  const box = $('#searchResults');
+  query = query.trim().toLowerCase();
+  box.hidden = !query;
+  if (!query) return;
+
+  const places = [
+    ['Главная график', '#home'], ['Экспресс-тест', '#test'], ['Личный кабинет история', '#practice'],
+    ['Помощник чат психолог', '#chat'], ['Бригады сотрудники', '#team'], ['Настройки имя смена', '#settings'],
+    ...PRACTICES.map(p => [p.title, '#practice'])
+  ];
+  const links = places
+    .filter(([title]) => title.toLowerCase().includes(query))
+    .map(([title, href]) => {
+      const link = el('a', '', title);
+      link.href = href;
+      return link;
+    });
+  box.replaceChildren(...(links.length ? links : [el('p', 'muted', 'Ничего не найдено')]));
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = state.theme;
+}
+
+function fillSettings() {
+  $('#setName').value = state.name;
+  $('#setShift').value = state.shiftTime;
+  $('#setWeek').value = state.week;
+  $('#setReminder').checked = state.reminder;
+}
+
+/* =========================================================
+   10. НАВИГАЦИЯ И СОБЫТИЯ
+   ========================================================= */
+// Адрес вида index.html#chat открывает нужный раздел
+function showView() {
+  const id = document.getElementById(location.hash.slice(1))?.classList.contains('view')
+    ? location.hash.slice(1) : 'home';
+
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== id);
+  document.querySelectorAll('nav a').forEach(a => {
+    a.getAttribute('href') === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  });
+  $('#searchResults').hidden = true;
+  $('#search').value = '';
+  $('#notifList').hidden = true;
+
+  const render = {
+    home: () => { renderHome(); renderChart(); },
+    test: () => { answers = []; renderQuestion(); },
+    practice: renderPractice,
+    chat: renderChat,
+    team: renderTeam,
+    settings: fillSettings
+  };
+  render[id]();
+  renderNotifications();
+  window.scrollTo(0, 0);
+}
+
+// Один обработчик на все кнопки с атрибутом data-action
+const actions = {
+  theme: () => { state.theme = state.theme === 'light' ? 'dark' : 'light'; saveState(); applyTheme(); },
+  notifications: () => { $('#notifList').hidden = !$('#notifList').hidden; },
+  close: () => $('#modal').close(),
+  practice: button => openPractice(button.dataset.id),
+  export: exportCsv,
+  quick: button => sendMessage(button.textContent),
+  plan: button => openPlanner(button.dataset.team),
+  cancelEvent: button => { state.events.splice(Number(button.dataset.index), 1); saveState(); renderTeam(); renderNotifications(); },
+  askReset: () => {
+    const button = el('button', 'btn', 'Да, удалить всё');
+    button.dataset.action = 'reset';
+    openModal('Удалить данные?', el('p', '', 'Тесты, переписка и настройки будут стёрты без возможности восстановления.'), button);
+  },
+  reset: () => {
+    state = structuredClone(defaultState);
+    saveState();
+    applyTheme();
+    fillSettings();
+    renderNotifications();
+    $('#modal').close();
+    toast('Данные удалены');
+  }
+};
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-action]');
+  if (button) actions[button.dataset.action](button);
+  if (!event.target.closest('.notif-wrap')) $('#notifList').hidden = true;
+  if (!event.target.closest('.search')) $('#searchResults').hidden = true;
+});
+
+$('#search').addEventListener('input', event => runSearch(event.target.value));
+
+$('#chatForm').addEventListener('submit', event => {
+  event.preventDefault();
+  sendMessage($('#chatInput').value);
+  $('#chatInput').value = '';
+});
+
+$('#settingsForm').addEventListener('submit', event => {
+  event.preventDefault();
+  state.name = $('#setName').value.trim() || defaultState.name;
+  state.shiftTime = $('#setShift').value;
+  state.week = Number($('#setWeek').value);
+  state.reminder = $('#setReminder').checked;
+  saveState();
+  renderNotifications();
+  toast('Настройки сохранены');
+});
+
+for (let week = 1; week <= TOTAL_WEEKS; week++) {
+  $('#setWeek').add(new Option(`${week} из ${TOTAL_WEEKS}`, week));
+}
+
+window.addEventListener('hashchange', showView);
+window.addEventListener('resize', renderChart);
+
+applyTheme();
+showView();
+</script>
+</body>
+</html>
